@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kafka-streaming-pipeline"
+version = "1.0.0"
+description = "Event-time tumbling window streaming pipeline with Apache Kafka, Python, and PostgreSQL"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [
+    { name = "Royal Askarov" }
+]
+dependencies = [
+    "confluent-kafka>=2.5.0",
+    "psycopg[binary]>=3.2.0",
+    "pandas>=2.2.0",
+    "requests>=2.32.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-v --tb=short"
