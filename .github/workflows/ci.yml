@@ -1,4 +1,4 @@
-name: Unit Tests
+name: Unit Tests & Docker Pipeline Verification
 
 on:
   pull_request:
@@ -10,7 +10,7 @@ on:
 
 jobs:
   pytest:
-    name: Run Pytest Suite
+    name: Run Pytest Suite (Broker-Free)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -29,3 +29,50 @@ jobs:
 
       - name: Run unit tests (broker-free)
         run: pytest -v
+
+  docker-e2e:
+    name: Docker Compose E2E, Crash Recovery & Pandas Verification
+    runs-on: ubuntu-latest
+    needs: pytest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Start full Docker Compose stack
+        env:
+          REPLAY_SPEED: "120.0"
+        run: |
+          docker compose up -d --build
+          docker compose ps
+
+      - name: Simulate mid-stream consumer SIGKILL and restart (Safe Sink Test)
+        run: |
+          sleep 6
+          echo "--- Killing consumer mid-stream (SIGKILL) ---"
+          docker kill -s KILL pipeline-consumer
+          sleep 2
+          echo "--- Restarting consumer container ---"
+          docker compose up -d consumer
+          echo "--- Waiting for producer replay to finish ---"
+          docker wait pipeline-producer
+
+      - name: Verify Pandas ground truth vs PostgreSQL after crash recovery
+        run: |
+          docker compose exec -T consumer python -m pipeline.verify --wait-seconds 45
+
+      - name: Replay entire event stream a second time (Idempotency Test)
+        run: |
+          docker compose run --rm -e REPLAY_SPEED=0 producer python -m pipeline.producer --replay-existing --speed 0
+          sleep 4
+          docker compose exec -T consumer python -m pipeline.verify --wait-seconds 30
+
+      - name: Measure pipeline throughput across batch sizes
+        run: |
+          docker compose stop consumer
+          docker compose run --rm consumer python -m pipeline.benchmark --num-events 15000
+
+      - name: Tear down Docker stack
+        if: always()
+        run: |
+          docker compose logs --tail=30 consumer || true
+          docker compose down -v
