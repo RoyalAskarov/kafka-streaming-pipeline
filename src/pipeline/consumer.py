@@ -87,6 +87,7 @@ def run_consumer_loop() -> None:
         processor.rehydrate_from_sink()
 
     consumer.subscribe([kafka_cfg.topic], on_assign=on_assign)
+    _touch_heartbeat()
     logger.info(
         "Consumer started on topic '%s' (group='%s', window=%ds, allowed_lateness=%ds).",
         kafka_cfg.topic,
